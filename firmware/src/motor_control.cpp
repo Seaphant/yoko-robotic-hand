@@ -15,9 +15,8 @@ static int target_duty[FINGER_COUNT];
 
 void motor_control_init(void) {
   for (int i = 0; i < FINGER_COUNT; i++) {
-    ledcSetup(LEDC_CHANNELS[i], PWM_FREQ_HZ, PWM_RESOLUTION_BITS);
-    ledcAttachPin(PWM_PINS[i], LEDC_CHANNELS[i]);
-    ledcWrite(LEDC_CHANNELS[i], 0);
+    ledcAttach(PWM_PINS[i], PWM_FREQ_HZ, PWM_RESOLUTION_BITS);
+    ledcWrite(PWM_PINS[i], 0);
     current_duty[i] = 0;
     target_duty[i] = 0;
   }
@@ -38,7 +37,7 @@ void motor_control_update(void) {
     current_duty[i] = yoko_step_duty(current_duty[i], target_duty[i],
                                      PWM_RATE_LIMIT_DELTA);
 
-    ledcWrite(LEDC_CHANNELS[i], current_duty[i]);
+    ledcWrite(PWM_PINS[i], current_duty[i]);
   }
 }
 
@@ -46,6 +45,6 @@ void motor_control_stop_all(void) {
   for (int i = 0; i < FINGER_COUNT; i++) {
     target_duty[i] = 0;
     current_duty[i] = 0;
-    ledcWrite(LEDC_CHANNELS[i], 0);
+    ledcWrite(PWM_PINS[i], 0);
   }
 }
