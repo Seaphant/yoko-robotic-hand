@@ -13,6 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Host policy checks
+        run: cc -std=c11 -Wall -Wextra -Werror -I firmware/include host/test_policy.c -o /tmp/yoko_policy && /tmp/yoko_policy
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:

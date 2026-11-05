@@ -8,6 +8,13 @@
 #include "safety.h"
 #include "motor_control.h"
 #include "logging.h"
+#include "policy.h"
+
+static_assert(SAFETY_CURRENT_THRESHOLD_MA == YOKO_SAFETY_THRESHOLD_MA, "policy trip");
+static_assert(SAFETY_DEBOUNCE_COUNT == YOKO_SAFETY_DEBOUNCE_COUNT, "policy debounce");
+static_assert(ADC_MAX_COUNTS == YOKO_ADC_MAX_COUNTS, "policy adc");
+static_assert(ADC_REF_MV == YOKO_ADC_REF_MV, "policy ref");
+static_assert(CURRENT_SENSE_MV_PER_A == YOKO_SENSE_MV_PER_A, "policy sense");
 
 static volatile int fault_flag;
 static volatile int debounce_counter;
@@ -20,11 +27,7 @@ void safety_init(void) {
 }
 
 int safety_read_current_mA(void) {
-  int counts = analogRead(CURRENT_SENSE_PIN);
-  /* Convert ADC counts -> millivolts -> milliamps using shunt calibration */
-  long mv = ((long)counts * ADC_REF_MV) / ADC_MAX_COUNTS;
-  int mA = (int)((mv * 1000L) / CURRENT_SENSE_MV_PER_A);
-  return mA;
+  return yoko_counts_to_mA(analogRead(CURRENT_SENSE_PIN));
 }
 
 void safety_update(void) {
@@ -32,17 +35,16 @@ void safety_update(void) {
 
   int current = safety_read_current_mA();
 
-  if (current >= SAFETY_CURRENT_THRESHOLD_MA) {
-    debounce_counter++;
-    if (debounce_counter >= SAFETY_DEBOUNCE_COUNT) {
-      fault_flag = 1;
-      motor_control_stop_all();
-      logging_debug("FAULT: %d mA exceeded %d mA threshold",
-                    current, SAFETY_CURRENT_THRESHOLD_MA);
-      logging_state("safety_cutoff");
-    }
-  } else {
-    debounce_counter = 0;
+  int latched = fault_flag;
+  debounce_counter = yoko_debounce(debounce_counter,
+                                   current >= SAFETY_CURRENT_THRESHOLD_MA,
+                                   SAFETY_DEBOUNCE_COUNT, &latched);
+  if (latched && !fault_flag) {
+    fault_flag = 1;
+    motor_control_stop_all();
+    logging_debug("FAULT: %d mA exceeded %d mA threshold",
+                  current, SAFETY_CURRENT_THRESHOLD_MA);
+    logging_state("safety_cutoff");
   }
 }
 

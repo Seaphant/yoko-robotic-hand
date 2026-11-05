@@ -56,7 +56,18 @@ CAD: [hardware/cad/](hardware/cad/). OpenSCAD parametric model + Python render s
 | Stall cutoff | Trips at ~1.65–1.82 A | [Log 002](logs/002_baseline_current_draw.md) |
 | Grip-stop trigger | 5/5 reliable | [Log 002](logs/002_baseline_current_draw.md) |
 | Homing (all fingers) | ~11.2 s total | [Log 002](logs/002_baseline_current_draw.md) |
-| Grasp success | 18/20 trials | [Grasp procedure](artifacts/tests/grasp_trial_procedure.md) |
+
+Grasp success is not in this table. The number in the grasp procedure is an example placeholder, and there is no grasp-trial log.
+
+## Host checks
+
+These compile the same duty, debounce, current, and FSR decisions the firmware calls. They do not run the hand.
+
+```bash
+cc -std=c11 -Wall -Wextra -Werror -I firmware/include host/test_policy.c -o /tmp/yoko_policy && /tmp/yoko_policy
+```
+
+Duty moves at most 10 counts per tick. Overcurrent latches on the 5th sample and a sample under the threshold clears the count. Full-scale ADC converts to 1650 mA. Grip-stop is raw 2048.
 
 ## CI
 

@@ -5,6 +5,10 @@
  */
 
 #include "motor_control.h"
+#include "policy.h"
+
+static_assert(PWM_MAX_DUTY == YOKO_PWM_MAX_DUTY, "policy duty");
+static_assert(PWM_RATE_LIMIT_DELTA == YOKO_PWM_RATE_LIMIT_DELTA, "policy slew");
 
 static int current_duty[FINGER_COUNT];
 static int target_duty[FINGER_COUNT];
@@ -21,9 +25,7 @@ void motor_control_init(void) {
 
 void motor_control_set_duty(int channel, int duty) {
   if (channel < 0 || channel >= FINGER_COUNT) return;
-  if (duty < 0) duty = 0;
-  if (duty > PWM_MAX_DUTY) duty = PWM_MAX_DUTY;
-  target_duty[channel] = duty;
+  target_duty[channel] = yoko_clamp_duty(duty);
 }
 
 int motor_control_get_duty(int channel) {
@@ -33,14 +35,8 @@ int motor_control_get_duty(int channel) {
 
 void motor_control_update(void) {
   for (int i = 0; i < FINGER_COUNT; i++) {
-    int diff = target_duty[i] - current_duty[i];
-
-    if (diff > PWM_RATE_LIMIT_DELTA)
-      current_duty[i] += PWM_RATE_LIMIT_DELTA;
-    else if (diff < -PWM_RATE_LIMIT_DELTA)
-      current_duty[i] -= PWM_RATE_LIMIT_DELTA;
-    else
-      current_duty[i] = target_duty[i];
+    current_duty[i] = yoko_step_duty(current_duty[i], target_duty[i],
+                                     PWM_RATE_LIMIT_DELTA);
 
     ledcWrite(LEDC_CHANNELS[i], current_duty[i]);
   }
